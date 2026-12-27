@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.supabase.co; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<title>NSPP Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.5 'Source Sans 3',system-ui,sans-serif;background:#FAF7EF;color:#222522}
+h1,h2{font-family:'Cormorant Garamond',Georgia,serif;color:#173F2F;margin-bottom:16px}
+#app{display:flex;min-height:100vh}
+aside{width:220px;flex:none;background:#10291f;padding:24px}
+aside b{color:#C9A24B;display:block;margin-bottom:16px}
+aside a{display:block;color:#fff;padding:8px 0}aside a[aria-current]{font-weight:600;text-decoration-thickness:3px}
+main{flex:1;min-width:0;padding:24px}
+.box{background:#fff;border:1px solid #e4ddc8;padding:24px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin-bottom:16px}
+.stats .box{margin:0}.stats strong{display:block;font:700 32px 'Cormorant Garamond',serif;color:#173F2F}
+label{display:block;font-weight:600;margin-bottom:16px}
+input,select,textarea{display:block;width:100%;font:inherit;padding:9px;border:1px solid #8b897f;border-radius:3px;background:#fff;margin-top:4px}
+input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+button{font:600 15px 'Source Sans 3',sans-serif;background:#173F2F;color:#fff;border:2px solid #173F2F;border-radius:3px;padding:8px 18px;cursor:pointer;margin:0 8px 8px 0}
+button.alt{background:#fff;color:#173F2F;border-color:#C9A24B}button:disabled{opacity:.5}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}
+th,td{text-align:left;padding:10px;border-bottom:1px solid #e4ddc8;vertical-align:top}
+td{max-width:320px;overflow-wrap:anywhere}
+.note{background:#fbe9c6;border:1px solid #cfb67c;padding:12px;margin-bottom:16px}
+.login{max-width:380px;margin:10vh auto;width:calc(100% - 32px)}
+:focus-visible{outline:3px solid #C9A24B}
+@media(max-width:700px){#app{display:block}aside{width:auto;padding:16px}aside a{display:inline-block;margin-right:14px}main{padding:16px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+const URL_ = "YOUR_SUPABASE_PROJECT_URL";
+const KEY = "YOUR_SUPABASE_ANON_KEY"; // anon key only, NEVER service_role
+
+/* field: [column, label, type, options]  type: text area num bool status date image ref pick */
+const S = ['status','Status','status'];
+const T = {
+  news:{title:'News',table:'news_articles',cols:['title','status','published_at'],search:'title',order:'published_at.desc',preview:true,fields:[
+    ['title','Title','text',{req:1}],['slug','Link name (lowercase-with-dashes)','text',{req:1}],['excerpt','Short excerpt','area'],['body','Article text','area',{rows:12}],
+    ['image_url','Featured image','image'],['author','Author','text'],['category_id','Category','ref',{table:'news_categories',label:'name',req:1}],
+    ['featured','Featured announcement','bool'],S,['published_at','Publication date (a future date schedules it)','date',{def:1}]]},
+  categories:{title:'News categories',table:'news_categories',cols:['name'],search:'name',order:'name',fields:[['name','Name','text',{req:1}]]},
+  archive:{title:'Archive',table:'editions',cols:['year','anthology_title','status'],search:'anthology_title',order:'year.desc',fields:[
+    ['year','Year','num',{req:1}],['anthology_title','Anthology title','text'],['note','Status note','text'],['call_info','Call for entries','area'],['prize_info','Prize amounts','area'],
+    ['judges','Judges','area'],['shortlist','Longlist and shortlist','area'],['event_info','Award event','area'],S]},
+  winners:{title:'Winners',table:'winners',cols:['edition_id','position','poet_name'],search:'poet_name',order:'edition_id.desc,position',fields:[
+    ['edition_id','Edition','ref',{table:'editions',label:'year',req:1}],['position','Position (1, 2, 3)','num',{req:1}],['poet_name','Poet','text',{req:1}],
+    ['poem_title','Poem title','text'],['institution_id','Institution','ref',{table:'institutions',label:'name'}]]},
+  board:{title:'Board',table:'board_members',cols:['name','role','status'],search:'name',order:'sort_order',fields:[
+    ['name','Full name','text',{req:1}],['slug','Link name (lowercase-with-dashes)','text',{req:1}],['role','Official role','text'],['intro','Short introduction','area'],['bio','Biography','area'],
+    ['achievements','Achievements','area'],['external_url','External link (https://)','text'],['photo_url','Photograph','image'],['sort_order','Display order','num',{def:1}],S]},
+  anthologies:{title:'Anthologies',table:'anthologies',cols:['title','year','price_ngn','status'],search:'title',order:'year',fields:[
+    ['year','Year (the edition must exist)','num',{req:1}],['title','Title','text',{req:1}],['description','Description','area'],['price_ngn','Price (₦)','num',{req:1}],
+    ['price_confirmed','Price is approved','bool'],['cover_url','Cover image','image'],S]},
+  institutions:{title:'Institutions',table:'institutions',cols:['name','type','state','active'],search:'name',order:'name',fields:[
+    ['name','Name','text',{req:1}],['type','Type','pick',{list:['University','Polytechnic','Monotechnic','College of Education','Other']}],
+    ['ownership','Ownership','pick',{list:['Federal','State','Private']}],['state','State','text'],['country','Country','text',{def:1}],['active','Active','bool',{on:1}]]},
+  settings:{title:'Settings',table:'site_settings',pk:'key',cols:['key','value'],search:'key',order:'key',fields:[
+    ['key','Setting','pick',{list:['opens','prize','email','phone','social'],req:1}],['value','Value','text',{req:1}]]}
+};
+const NAV = [['overview','Overview'],['news','News'],['categories','Categories'],['archive','Archive'],['winners','Winners'],['board','Board'],['anthologies','Anthologies'],['institutions','Institutions'],['messages','Messages'],['settings','Settings'],['activity','Activity']];
+const app = document.getElementById('app');
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = v => v ? new Date(v).toLocaleString('en-NG') : '';
+let session = null;
+try{session = JSON.parse(sessionStorage.getItem('nsppAdmin'))}catch{}
+function keep(s){session=s;try{s?sessionStorage.setItem('nsppAdmin',JSON.stringify(s)):sessionStorage.removeItem('nsppAdmin')}catch{}}
+
+async function call(path,{method='GET',body,headers={},raw}={},retried){
+  const r = await fetch(URL_+path,{method,signal:AbortSignal.timeout(20000),
+    headers:{apikey:KEY,...(session&&{Authorization:'Bearer '+session.access_token}),...(!raw&&{'Content-Type':'application/json'}),...headers},
+    body: raw ? body : body && JSON.stringify(body)});
+  if (r.status===401 && session && !retried){
+    const n = await fetch(URL_+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+    if (n.ok){keep(await n.json()); return call(path,{method,body,headers,raw},true)}
+    keep(null); login('Your session ended. Sign in again.'); throw new Error('Signed out');
+  }
+  const text = await r.text(), data = text ? JSON.parse(text) : null;
+  if (!r.ok){
+    const known = {'23505':'That year, link name or entry already exists.','23503':'This record is linked to another one. Check the related year, or remove the linked records first.','23514':'A value is not allowed. Link names use lowercase letters, numbers and dashes.','23502':'Fill in all required fields.','42501':'You do not have permission.'};
+    throw new Error(known[data?.code] || data?.error_description || data?.msg || 'The request failed. Try again.');
+  }
+  return data;
+}
+const rest = (q,o) => call('/rest/v1/'+q,o);
+
+function login(msg=''){
+  app.innerHTML = `<form class="box login"><h1>NSPP Admin</h1>${msg?`<div class="note" role="alert">${esc(msg)}</div>`:''}<label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>`;
+  const f = app.querySelector('form');
+  f.onsubmit = async e=>{
+    e.preventDefault(); const b=f.querySelector('button'); b.disabled=true; keep(null);
+    try{keep(await call('/auth/v1/token?grant_type=password',{method:'POST',body:Object.fromEntries(new FormData(f))})); await start()}
+    catch{keep(null); login('Sign-in failed. Check your email, password and connection.')}
+  };
+}
+async function signOut(){try{await call('/auth/v1/logout?scope=local',{method:'POST'})}catch{} keep(null); login()}
+
+async function start(){
+  if (!URL_.startsWith('https://')) return login('Not connected yet: add your Supabase URL and anon key at the top of the script.');
+  if (!session) return login();
+  if (await rest('rpc/is_admin',{method:'POST',body:{}}) !== true){keep(null); return login('Access denied. This account is not an administrator.')}
+  app.innerHTML = `<aside><b>NSPP Admin</b><nav>${NAV.map(([k,t])=>`<a href="#${k}">${t}</a>`).join('')}</nav><button class="alt" id="out">Sign out</button></aside><main></main>`;
+  $('#out').onclick = signOut; show();
+}
+
+let turn = 0;
+async function show(){
+  const main = $('main'); if (!main) return;
+  const me = ++turn, page = location.hash.slice(1)||'overview';
+  document.querySelectorAll('aside a').forEach(a=>a.hash==='#'+page ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  main.innerHTML = '<p>Loading…</p>';
+  try{
+    if (page==='overview') await overview(main,me);
+    else if (page==='messages') await readonly(main,me,'Messages','contact_messages',['created_at','name','email','message'],true);
+    else if (page==='activity') await readonly(main,me,'Activity','audit_log',['at','action','table_name','row_id','user_id']);
+    else if (Object.hasOwn(T,page)) await list(main,me,T[page]);
+  }catch(e){if (me===turn) main.innerHTML=`<div class="note">${esc(e.message)}</div><button onclick="location.reload()">Try again</button>`}
+}
+
+async function overview(main,me){
+  const count = async(t,f='')=>{
+    const r = await fetch(`${URL_}/rest/v1/${t}?select=*${f}`,{method:'HEAD',headers:{apikey:KEY,Authorization:'Bearer '+session.access_token,Prefer:'count=exact'}});
+    return r.ok ? r.headers.get('content-range')?.split('/')[1] : '–';
+  };
+  await rest('site_settings?select=key&limit=1'); // refreshes an expired session before counting
+  const items = [['Published news','news_articles','&status=eq.published'],['Draft news','news_articles','&status=eq.draft'],['Editions','editions'],['Anthologies','anthologies'],['Board profiles','board_members'],['Messages','contact_messages']];
+  const n = await Promise.all(items.map(i=>count(i[1],i[2])));
+  if (me!==turn) return;
+  main.innerHTML = `<h1>Overview</h1><div class="stats">${items.map((i,k)=>`<div class="box"><strong>${esc(n[k])}</strong>${i[0]}</div>`).join('')}</div><div class="note">Submissions, applicants and payments appear here after the applicant portal is built.</div>`;
+}
+
+async function readonly(main,me,title,table,cols,canDelete,offset=0){
+  const rows = await rest(`${table}?select=id,${cols}&order=id.desc&limit=26&offset=${offset}`);
+  if (me!==turn) return;
+  main.innerHTML = `<h1>${title}</h1><div class="scroll"><table><tr>${cols.map(c=>`<th>${esc(c.replace(/_/g,' '))}</th>`).join('')}${canDelete?'<th></th>':''}</tr>${rows.slice(0,25).map(r=>`<tr>${cols.map(c=>`<td>${esc(c.endsWith('at')?when(r[c]):r[c])}</td>`).join('')}${canDelete?`<td><button class="alt" data-del="${+r.id}">Delete</button></td>`:''}</tr>`).join('')||'<tr><td colspan="6">Nothing yet.</td></tr>'}</table></div><p>${offset?'<button id="prev">Newer</button>':''}${rows.length>25?'<button id="next">Older</button>':''}</p>`;
+  const go = o => readonly(main,me,title,table,cols,canDelete,o).catch(e=>alert(e.message));
+  if ($('#prev')) $('#prev').onclick=()=>go(offset-25);
+  if ($('#next')) $('#next').onclick=()=>go(offset+25);
+  main.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if (!confirm('Delete this permanently?')) return;
+    try{await rest(`${table}?id=eq.${b.dataset.del}`,{method:'DELETE'}); go(offset)}catch(e){alert(e.message)}
+  });
+}
+
+async function list(main,me,c,q='',offset=0){
+  const pk = c.pk||'id';
+  let url = `${c.table}?select=*&order=${c.order}&limit=26&offset=${offset}`;
+  if (q) url += `&${c.search}=ilike.`+encodeURIComponent('*'+q.replace(/[*%]/g,'')+'*');
+  const refs = {};
+  const [rows] = await Promise.all([rest(url), ...c.fields.filter(f=>f[2]==='ref').map(async f=>{
+    refs[f[0]] = await rest(`${f[3].table}?select=id,label:${f[3].label}&order=${f[3].label}&limit=1000`)})]);
+  if (me!==turn) return;
+  const cell = (r,k) => refs[k] ? refs[k].find(x=>x.id===r[k])?.label ?? '' : k==='published_at' ? when(r[k]) : typeof r[k]==='boolean' ? (r[k]?'Yes':'No') : r[k];
+  main.innerHTML = `<h1>${c.title}</h1><button id="new">Add new</button><form id="find"><label>Search<input type="search" value="${esc(q)}" ${c.search==='key'?'disabled':''}></label></form><div class="scroll"><table><tr>${c.cols.map(k=>`<th>${esc(k.replace(/_id$|_ngn$/,'').replace(/_/g,' '))}</th>`).join('')}<th></th></tr>${rows.slice(0,25).map((r,i)=>`<tr>${c.cols.map(k=>`<td>${esc(cell(r,k))}</td>`).join('')}<td><button class="alt" data-i="${i}">Edit</button></td></tr>`).join('')||`<tr><td colspan="${c.cols.length+1}">No records found.</td></tr>`}</table></div><p>${offset?'<button id="prev">Previous</button>':''}${rows.length>25?'<button id="next">Next</button>':''}</p>`;
+  const go = (s,o) => list(main,me,c,s,o).catch(e=>alert(e.message));
+  $('#find').onsubmit = e=>{e.preventDefault(); go(e.target.querySelector('input').value.trim(),0)};
+  if ($('#prev')) $('#prev').onclick=()=>go(q,offset-25);
+  if ($('#next')) $('#next').onclick=()=>go(q,offset+25);
+  $('#new').onclick = ()=>edit(main,c,refs,null,pk);
+  main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>edit(main,c,refs,rows[b.dataset.i],pk));
+}
+
+function input([k,label,type,o={}],row){
+  const v = row ? row[k] : null, req = o.req?'required':'';
+  if (type==='bool') return `<label><input type="checkbox" name="${k}" ${(row?v:o.on)?'checked':''}>${label}</label>`;
+  let h;
+  if (type==='area') h=`<textarea name="${k}" rows="${o.rows||4}">${esc(v)}</textarea>`;
+  else if (['status','pick','ref'].includes(type)){
+    const opts = type==='status' ? [['draft','Draft'],['published','Published']] : type==='pick' ? o.list.map(x=>[x,x]) : o.refs.map(x=>[x.id,x.label]);
+    h = `<select name="${k}" ${req}>${type==='status'?'':'<option value="">Choose…</option>'}${opts.map(([a,b])=>`<option value="${esc(a)}" ${String(v)===String(a)?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
+  }
+  else if (type==='image') h=`<input name="${k}" value="${esc(v)}" readonly placeholder="No image"><input type="file" accept="image/*" data-for="${k}">`;
+  else if (type==='date'){
+    const d = v ? new Date(new Date(v)-new Date(v).getTimezoneOffset()*6e4).toISOString().slice(0,16) : '';
+    h=`<input type="datetime-local" name="${k}" value="${d}">`;
+  }
+  else h=`<input type="${type==='num'?'number':'text'}" name="${k}" value="${esc(v)}" ${req}>`;
+  return `<label>${label}${h}</label>`;
+}
+
+async function upload(file){
+  const img = await createImageBitmap(file), scale = Math.min(1,1200/Math.max(img.width,img.height));
+  const cv = Object.assign(document.createElement('canvas'),{width:Math.round(img.width*scale),height:Math.round(img.height*scale)});
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  const to = (type,quality) => new Promise(r=>cv.toBlob(r,type,quality));
+  let blob;
+  for (const quality of [.82,.65,.45]){
+    blob = await to('image/webp',quality);
+    if (blob.type!=='image/webp') blob = await to('image/jpeg',quality);
+    if (blob.size<=300000) break;
+  }
+  if (blob.size>300000) throw new Error('This image is still too large. Choose a smaller one.');
+  const name = crypto.randomUUID()+(blob.type==='image/webp'?'.webp':'.jpg');
+  await call('/storage/v1/object/media/'+name,{method:'POST',body:blob,raw:true,headers:{'Content-Type':blob.type,'cache-control':'max-age=31536000'}});
+  return `${URL_}/storage/v1/object/public/media/${name}`;
+}
+
+function edit(main,c,refs,row,pk){
+  const fields = c.fields.map(f=>f[2]==='ref'?[f[0],f[1],f[2],{...f[3],refs:refs[f[0]]}]:f);
+  main.innerHTML = `<h1>${row?'Edit':'Add'}: ${c.title}</h1><form class="box">${fields.map(f=>input(f,row)).join('')}<div id="err" class="note" role="alert" hidden></div><button>Save</button>${c.preview?'<button type="button" class="alt" id="pv">Preview</button>':''}<button type="button" class="alt" id="back">Cancel</button>${row?'<button type="button" class="alt" id="del">Delete</button>':''}<div id="pvbox"></div></form>`;
+  const f = main.querySelector('form'), save = f.querySelector('button');
+  const fail = m => {const e=$('#err'); e.textContent=m; e.hidden=false};
+  const where = () => `${c.table}?${pk}=eq.${encodeURIComponent(row[pk])}`;
+  f.querySelectorAll('[type=file]').forEach(el=>el.onchange=async()=>{
+    if (!el.files[0]) return;
+    save.disabled=true;
+    try{f.elements[el.dataset.for].value = await upload(el.files[0])}catch(e){fail(e.message)}
+    save.disabled=false;
+  });
+  f.onsubmit = async e=>{
+    e.preventDefault(); save.disabled=true;
+    const body = {};
+    for (const [k,,type,o={}] of c.fields){
+      const el = f.elements[k];
+      let v = type==='bool' ? el.checked : el.value.trim();
+      if (v===''){ if (o.def) continue; v=null }
+      else if (type==='num' || type==='ref') v=Number(v);
+      else if (type==='date') v=new Date(v).toISOString();
+      body[k]=v;
+    }
+    try{
+      const out = await rest(row?where():c.table,{method:row?'PATCH':'POST',body,headers:{Prefer:'return=representation'}});
+      if (!out?.length) throw new Error('Nothing was saved. Check your permission.');
+      show();
+    }catch(err){fail(err.message); save.disabled=false}
+  };
+  $('#back').onclick = show;
+  if ($('#pv')) $('#pv').onclick = ()=>{$('#pvbox').innerHTML=`<hr><h2>${esc(f.elements.title.value)}</h2>${esc(f.elements.body.value).split(/\n+/).map(p=>`<p>${p}</p>`).join('')}`};
+  if (row) $('#del').onclick = async()=>{
+    if (!confirm('Delete this permanently? To hide it instead, set it to Draft.')) return;
+    try{await rest(where(),{method:'DELETE'}); show()}catch(e){fail(e.message)}
+  };
+}
+addEventListener('hashchange',show);
+start().catch(()=>{keep(null); login('Could not connect. Check your internet and sign in again.')});
+</script>
+</body>
+</html>

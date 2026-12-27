@@ -134,10 +134,10 @@ async function overview(main,me){
     return r.ok ? r.headers.get('content-range')?.split('/')[1] : '–';
   };
   await rest('site_settings?select=key&limit=1'); // refreshes an expired session before counting
-  const items = [['Published news','news_articles','&status=eq.published'],['Draft news','news_articles','&status=eq.draft'],['Editions','editions'],['Anthologies','anthologies'],['Board profiles','board_members'],['Messages','contact_messages']];
+  const items = [['Published news','news_articles','&status=eq.published'],['Draft news','news_articles','&status=eq.draft'],['Editions','editions'],['Anthologies','anthologies'],['Board profiles','board_members'],['Messages','contact_messages'],['Submissions','submissions'],['Applicants','profiles'],['Successful payments','payments','&status=eq.success']];
   const n = await Promise.all(items.map(i=>count(i[1],i[2])));
   if (me!==turn) return;
-  main.innerHTML = `<h1>Overview</h1><div class="stats">${items.map((i,k)=>`<div class="box"><strong>${esc(n[k])}</strong>${i[0]}</div>`).join('')}</div><div class="note">Submissions, applicants and payments appear here after the applicant portal is built.</div>`;
+  main.innerHTML = `<h1>Overview</h1><div class="stats">${items.map((i,k)=>`<div class="box"><strong>${esc(n[k])}</strong>${i[0]}</div>`).join('')}</div>`;
 }
 
 async function readonly(main,me,title,table,cols,canDelete,offset=0){

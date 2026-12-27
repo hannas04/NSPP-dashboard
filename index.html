@@ -26,7 +26,7 @@ button{font:600 15px 'Source Sans 3',sans-serif;background:#173F2F;color:#fff;bo
 button.alt{background:#fff;color:#173F2F;border-color:#C9A24B}button:disabled{opacity:.5}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}
 th,td{text-align:left;padding:10px;border-bottom:1px solid #e4ddc8;vertical-align:top}
-td{max-width:320px;overflow-wrap:anywhere}
+td{white-space:pre-wrap;max-width:320px;overflow-wrap:anywhere}
 .note{background:#fbe9c6;border:1px solid #cfb67c;padding:12px;margin-bottom:16px}
 .login{max-width:380px;margin:10vh auto;width:calc(100% - 32px)}
 :focus-visible{outline:3px solid #C9A24B}
@@ -66,7 +66,8 @@ const T = {
   settings:{title:'Settings',table:'site_settings',pk:'key',cols:['key','value'],search:'key',order:'key',fields:[
     ['key','Setting','pick',{list:['opens','prize','email','phone','social'],req:1}],['value','Value','text',{req:1}]]}
 };
-const NAV = [['overview','Overview'],['news','News'],['categories','Categories'],['archive','Archive'],['winners','Winners'],['board','Board'],['anthologies','Anthologies'],['institutions','Institutions'],['messages','Messages'],['settings','Settings'],['activity','Activity']];
+const NAV = [['overview','Overview'],['submissions','Submissions'],
+['news','News'],['categories','Categories'],['archive','Archive'],['winners','Winners'],['board','Board'],['anthologies','Anthologies'],['institutions','Institutions'],['messages','Messages'],['settings','Settings'],['activity','Activity']];
 const app = document.getElementById('app');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -120,6 +121,7 @@ async function show(){
   main.innerHTML = '<p>Loading…</p>';
   try{
     if (page==='overview') await overview(main,me);
+    else if (page==='submissions') await readonly(main,me,'Submissions','submissions',['created_at','reference','title','poem','status']);
     else if (page==='messages') await readonly(main,me,'Messages','contact_messages',['created_at','name','email','message'],true);
     else if (page==='activity') await readonly(main,me,'Activity','audit_log',['at','action','table_name','row_id','user_id']);
     else if (Object.hasOwn(T,page)) await list(main,me,T[page]);

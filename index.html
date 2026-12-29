@@ -32,6 +32,69 @@ td{white-space:pre-wrap;max-width:320px;overflow-wrap:anywhere}
 :focus-visible{outline:3px solid #C9A24B}
 @media(max-width:700px){#app{display:block}aside{width:auto;padding:16px}aside a{display:inline-block;margin-right:14px}main{padding:16px}}
 </style>
+<style>
+/* NSPP admin new look */
+:root{--fo:#173F2F;--go:#C9A24B;--bg:#f6f6f2;--ln:#e7e6df;--mu:#6b716c}
+body{background:var(--bg);color:#1d211e;font-size:15px;-webkit-font-smoothing:antialiased}
+h1,h2,.stats strong{font-family:'Source Sans 3',system-ui,sans-serif;color:#14211b;letter-spacing:-.02em}
+h1{font-size:28px;font-weight:600;margin-bottom:24px}
+a{text-decoration:none}
+
+/* sidebar */
+aside{width:240px;background:#10291f;padding:24px 14px;position:sticky;top:0;height:100vh;overflow-y:auto}
+aside b{font-size:17px;padding:0 12px;margin-bottom:24px;color:#fff}
+aside b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--go);margin-right:9px}
+aside nav a{padding:10px 12px;margin-bottom:2px;border-radius:9px;color:#b9c8c0;transition:background .2s,color .2s}
+aside nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+aside nav a[aria-current]{background:rgba(255,255,255,.12);color:#fff;text-decoration:none;box-shadow:inset 3px 0 var(--go)}
+aside button.alt{width:100%;margin-top:20px;background:transparent;color:#fff;border-color:rgba(255,255,255,.2)}
+main{padding:36px clamp(16px,4vw,48px)}
+
+/* cards */
+.box{border:1px solid var(--ln);border-radius:14px;box-shadow:0 1px 3px rgba(16,41,31,.05)}
+.stats{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.stats .box{padding:20px;color:var(--mu)}
+.stats strong{font-size:32px;font-weight:600;margin-bottom:2px}
+
+/* buttons and forms */
+button{min-height:40px;border-radius:9px;border-width:1px;font-size:14px}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button.alt{border-color:#d9d8d0;color:var(--fo)}
+button.alt:hover:not(:disabled){filter:none;background:#eef1ed}
+aside button.alt:hover:not(:disabled){background:rgba(255,255,255,.08)}
+#del{color:#a03226;border-color:#e8c3be}
+label{font-size:14px}
+input:not([type=checkbox]),select,textarea{padding:11px 13px;border:1px solid #d6d5cd;border-radius:9px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--fo);box-shadow:0 0 0 3px rgba(23,63,47,.12)}
+input[type=checkbox]{accent-color:var(--fo)}
+#find{max-width:360px;margin-top:12px}
+
+/* tables */
+.scroll{background:#fff;border:1px solid var(--ln);border-radius:14px;margin-bottom:14px}
+th{font-size:13px;font-weight:600;color:var(--mu);text-transform:capitalize;background:#fafaf7;white-space:nowrap}
+th,td{padding:14px 16px;border-color:var(--ln)}
+td{min-width:110px}
+td button{margin:0}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#fafbf9}
+
+/* sign in */
+#app:has(>.login){display:grid;place-items:center;padding:16px;background:linear-gradient(150deg,#1c4b38,#0d2219)}
+.login{margin:0;width:100%;padding:36px 28px}
+.login button{width:100%;margin:4px 0 0}
+
+@media(max-width:700px){
+  aside{position:sticky;z-index:5;width:auto;height:auto;padding:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+  aside b{margin:0;padding:0 4px}
+  aside nav{order:3;width:100%;display:flex;overflow-x:auto;gap:4px}
+  aside nav a{flex:none;margin:0;padding:8px 12px}
+  aside nav a[aria-current]{box-shadow:none}
+  aside button.alt{width:auto;margin:0}
+  main{padding:20px 14px}
+  .stats{grid-template-columns:1fr 1fr}
+  h1{font-size:24px}
+}
+</style>
 </head>
 <body>
 <div id="app"></div>

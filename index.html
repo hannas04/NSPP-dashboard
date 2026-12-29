@@ -95,6 +95,28 @@ tr:hover td{background:#fafbf9}
   h1{font-size:24px}
 }
 </style>
+Nspp admin reports
+ · HTML
+<style>
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:14px;margin-bottom:16px}
+.charts .box{margin:0;max-height:420px;overflow:auto}
+.bar{margin-top:12px;font-size:14px}.bar div{display:flex;justify-content:space-between;gap:12px}
+.bar i{display:block;height:8px;margin-top:4px;border-radius:9px;background:linear-gradient(90deg,#173F2F,#C9A24B)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
+dt{font-size:12px;color:#6b716c}dd{overflow-wrap:anywhere}
+.files img{display:block;max-width:240px;max-height:240px;border-radius:12px;margin:8px 0}
+#print{display:none}
+@media print{
+  @page{size:A4;margin:20mm}
+  body{background:#fff}
+  #app{display:none!important}
+  #print{display:block}
+  .sheet{break-after:page;page-break-after:always;font-family:Georgia,serif;color:#000}
+  .sheet:last-child{break-after:auto;page-break-after:auto}
+  .sheet small{display:block;margin-bottom:8mm}
+  .sheet p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13pt;line-height:1.6;margin-top:6mm}
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -308,5 +330,111 @@ function edit(main,c,refs,row,pk){
 addEventListener('hashchange',show);
 start().catch(()=>{keep(null); login('Could not connect. Check your internet and sign in again.')});
 </script>
+<script>
+(()=>{
+  NAV.splice(1,0,['applicants','Registrations']);
+  const sheets = document.createElement('div'); sheets.id = 'print'; document.body.append(sheets);
+  const el = (tag,text,cls) => { const e = document.createElement(tag); if (text!=null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const rpc = name => rest('rpc/'+name,{method:'POST',body:{}});
+
+  function pdfTools(before){
+    const box = el('div',null,'box'), label = el('label'), names = el('input'), button = el('button','Download all poems (PDF)'), msg = el('p');
+    names.type = 'checkbox'; label.append(names,'Include poet names and schools (leave off for blind judging)');
+    button.onclick = async()=>{
+      button.disabled = true; msg.textContent = 'Preparing…';
+      try{
+        const poems = await rpc('admin_poems');
+        sheets.replaceChildren(...poems.map(s=>{
+          const page = el('section',null,'sheet');
+          page.append(el('small','NSPP 2027 · '+s.reference), el('h1',s.title));
+          if (names.checked) page.append(el('div',[s.full_name,s.pen_name,s.school].filter(Boolean).join(' · ')));
+          page.append(el('p',s.poem));
+          return page;
+        }));
+        msg.textContent = poems.length ? poems.length+' poems ready. Choose “Save as PDF” in the print window.' : 'No poems submitted yet.';
+        if (poems.length) setTimeout(()=>window.print(),300);
+      }catch(e){ msg.textContent = e.message; }
+      button.disabled = false;
+    };
+    box.append(label,button,msg); before.after(box);
+  }
+
+  function chart(title,rows,key){
+    const count = {};
+    for (const r of rows){ const k = (r[key]||'').trim() || 'Not given'; count[k] = (count[k]||0)+1; }
+    const list = Object.entries(count).sort((a,b)=>b[1]-a[1]), box = el('div',null,'box');
+    box.append(el('h2',title));
+    for (const [name,n] of list){
+      const bar = el('div',null,'bar'), line = el('div'), fill = el('i');
+      line.append(el('span',name), el('strong',n)); fill.style.width = (n/list[0][1]*100)+'%';
+      bar.append(line,fill); box.append(bar);
+    }
+    return box;
+  }
+
+  async function sign(path){
+    const r = await call('/storage/v1/object/sign/student-ids/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:120}});
+    return URL_+'/storage/v1'+r.signedURL;
+  }
+
+  async function detail(panel,a){
+    panel.replaceChildren(el('h2',a.full_name)); panel.hidden = false; panel.scrollIntoView({block:'start'});
+    const dl = el('dl');
+    for (const [label,v] of [['Email',a.email],['Phone',a.phone],['Pen name',a.pen_name],['Matric number',a.matric_number],['Institution',a.institution_name],['Type',a.institution_type],['State',a.state],['Country',a.country],['Department',a.department],['Level',a.level],['Registered',when(a.registered_at)],['Paid',a.paid?'Yes':'No'],['Submission',a.reference||'Not yet']]){
+      const item = el('div'); item.append(el('dt',label), el('dd',v||'—')); dl.append(item);
+    }
+    const files = el('div',null,'files'); panel.append(dl,files);
+    for (const [label,path] of [['Portrait photo',a.photo_path],['School ID',a.id_card_path]]){
+      const slot = el('div'); slot.append(el('dt',label)); files.append(slot);
+      if (!path){ slot.append(el('dd','Not uploaded')); continue; }
+      try{
+        const url = await sign(path), link = el('a','Open '+label.toLowerCase()); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        if (!path.endsWith('.pdf')){ const img = el('img'); img.src = url; img.alt = label; slot.append(img); }
+        slot.append(link);
+      }catch(e){ slot.append(el('dd',e.message)); }
+    }
+  }
+
+  async function registrations(main,me){
+    const rows = await rpc('admin_applicants');
+    if (me!==turn) return;
+    const title = el('h1','Registrations'), stats = el('div',null,'stats'), charts = el('div',null,'charts');
+    for (const [label,n] of [['Registered',rows.length],['Paid',rows.filter(r=>r.paid).length],['Submitted',rows.filter(r=>r.reference).length],['Institutions',new Set(rows.map(r=>r.institution_name)).size]]){
+      const card = el('div',null,'box'); card.append(el('strong',n),label); stats.append(card);
+    }
+    charts.append(chart('By institution',rows,'institution_name'), chart('By level',rows,'level'), chart('By institution type',rows,'institution_type'), chart('By state',rows,'state'));
+    const panel = el('div',null,'box'); panel.hidden = true;
+    const search = el('input'); search.type = 'search'; search.placeholder = 'Search name, email, school or matric number';
+    const scroll = el('div',null,'scroll'), table = el('table'); scroll.append(table);
+    const draw = () => {
+      const q = search.value.trim().toLowerCase();
+      const head = el('tr'); for (const h of ['Name','Institution','Level','Paid','Submitted','']) head.append(el('th',h));
+      const found = rows.filter(r=>[r.full_name,r.email,r.institution_name,r.matric_number].join(' ').toLowerCase().includes(q));
+      table.replaceChildren(head, ...found.slice(0,100).map(r=>{
+        const tr = el('tr'), cell = el('td'), view = el('button','View','alt');
+        for (const v of [r.full_name,r.institution_name,r.level,r.paid?'Yes':'No',r.reference?'Yes':'No']) tr.append(el('td',v));
+        view.onclick = ()=>detail(panel,r); cell.append(view); tr.append(cell); return tr;
+      }));
+    };
+    search.oninput = draw; draw();
+    main.replaceChildren(title,stats,charts,panel,search,el('p','Showing up to 100. Search to find others.'),scroll);
+    pdfTools(title);
+  }
+
+  const original = show;
+  removeEventListener('hashchange',original);
+  show = async function(){
+    const running = original(), me = turn, main = $('main');
+    await running;
+    if (!main || me!==turn) return;
+    try{
+      if (location.hash==='#applicants') await registrations(main,me);
+      else if (location.hash==='#submissions' && main.querySelector('h1')) pdfTools(main.querySelector('h1'));
+    }catch(e){ if (me===turn) main.replaceChildren(el('div',e.message,'note')); }
+  };
+  addEventListener('hashchange',()=>show());
+})();
+</script>
+
 </body>
 </html>

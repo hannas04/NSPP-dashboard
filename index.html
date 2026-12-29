@@ -226,11 +226,11 @@ async function overview(main,me){
 }
 
 async function readonly(main,me,title,table,cols,canDelete,offset=0){
-  const rows = await rest(`${table}?select=id,${cols}&order=id.desc&limit=26&offset=${offset}`);
+  const rows = await rest(`${table}?select=id,${cols}&order=id.desc&limit=1000&offset=${offset}`);
   if (me!==turn) return;
-  main.innerHTML = `<h1>${title}</h1><div class="scroll"><table><tr>${cols.map(c=>`<th>${esc(c.replace(/_/g,' '))}</th>`).join('')}${canDelete?'<th></th>':''}</tr>${rows.slice(0,25).map(r=>`<tr>${cols.map(c=>`<td>${esc(c.endsWith('at')?when(r[c]):r[c])}</td>`).join('')}${canDelete?`<td><button class="alt" data-del="${+r.id}">Delete</button></td>`:''}</tr>`).join('')||'<tr><td colspan="6">Nothing yet.</td></tr>'}</table></div><p>${offset?'<button id="prev">Newer</button>':''}${rows.length>25?'<button id="next">Older</button>':''}</p>`;
+  main.innerHTML = `<h1>${title}</h1><div class="scroll"><table><tr>${cols.map(c=>`<th>${esc(c.replace(/_/g,' '))}</th>`).join('')}${canDelete?'<th></th>':''}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(c.endsWith('at')?when(r[c]):r[c])}</td>`).join('')}${canDelete?`<td><button class="alt" data-del="${+r.id}">Delete</button></td>`:''}</tr>`).join('')||'<tr><td colspan="6">Nothing yet.</td></tr>'}</table></div><p>${offset?'<button id="prev">Newer</button>':''}${rows.length===1000?'<button id="next">Older</button>':''}</p>`;
   const go = o => readonly(main,me,title,table,cols,canDelete,o).catch(e=>alert(e.message));
-  if ($('#prev')) $('#prev').onclick=()=>go(offset-25);
+  if ($('#prev')) $('#prev').onclick=()=>go(offset-1000);
   if ($('#next')) $('#next').onclick=()=>go(offset+25);
   main.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if (!confirm('Delete this permanently?')) return;
@@ -240,18 +240,18 @@ async function readonly(main,me,title,table,cols,canDelete,offset=0){
 
 async function list(main,me,c,q='',offset=0){
   const pk = c.pk||'id';
-  let url = `${c.table}?select=*&order=${c.order}&limit=26&offset=${offset}`;
+  let url = `${c.table}?select=*&order=${c.order}&limit=1000&offset=${offset}`;
   if (q) url += `&${c.search}=ilike.`+encodeURIComponent('*'+q.replace(/[*%]/g,'')+'*');
   const refs = {};
   const [rows] = await Promise.all([rest(url), ...c.fields.filter(f=>f[2]==='ref').map(async f=>{
     refs[f[0]] = await rest(`${f[3].table}?select=id,label:${f[3].label}&order=${f[3].label}&limit=1000`)})]);
   if (me!==turn) return;
   const cell = (r,k) => refs[k] ? refs[k].find(x=>x.id===r[k])?.label ?? '' : k==='published_at' ? when(r[k]) : typeof r[k]==='boolean' ? (r[k]?'Yes':'No') : r[k];
-  main.innerHTML = `<h1>${c.title}</h1><button id="new">Add new</button><form id="find"><label>Search<input type="search" value="${esc(q)}" ${c.search==='key'?'disabled':''}></label></form><div class="scroll"><table><tr>${c.cols.map(k=>`<th>${esc(k.replace(/_id$|_ngn$/,'').replace(/_/g,' '))}</th>`).join('')}<th></th></tr>${rows.slice(0,25).map((r,i)=>`<tr>${c.cols.map(k=>`<td>${esc(cell(r,k))}</td>`).join('')}<td><button class="alt" data-i="${i}">Edit</button></td></tr>`).join('')||`<tr><td colspan="${c.cols.length+1}">No records found.</td></tr>`}</table></div><p>${offset?'<button id="prev">Previous</button>':''}${rows.length>25?'<button id="next">Next</button>':''}</p>`;
+  main.innerHTML = `<h1>${c.title}</h1><button id="new">Add new</button><form id="find"><label>Search<input type="search" value="${esc(q)}" ${c.search==='key'?'disabled':''}></label></form><div class="scroll"><table><tr>${c.cols.map(k=>`<th>${esc(k.replace(/_id$|_ngn$/,'').replace(/_/g,' '))}</th>`).join('')}<th></th></tr>${rows.map((r,i)=>`<tr>${c.cols.map(k=>`<td>${esc(cell(r,k))}</td>`).join('')}<td><button class="alt" data-i="${i}">Edit</button></td></tr>`).join('')||`<tr><td colspan="${c.cols.length+1}">No records found.</td></tr>`}</table></div><p>${offset?'<button id="prev">Previous</button>':''}${rows.length===1000?'<button id="next">Next</button>':''}</p>`;
   const go = (s,o) => list(main,me,c,s,o).catch(e=>alert(e.message));
   $('#find').onsubmit = e=>{e.preventDefault(); go(e.target.querySelector('input').value.trim(),0)};
-  if ($('#prev')) $('#prev').onclick=()=>go(q,offset-25);
-  if ($('#next')) $('#next').onclick=()=>go(q,offset+25);
+  if ($('#prev')) $('#prev').onclick=()=>go(q,offset-1000);
+  if ($('#next')) $('#next').onclick=()=>go(q,offset+1000);
   $('#new').onclick = ()=>edit(main,c,refs,null,pk);
   main.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>edit(main,c,refs,rows[b.dataset.i],pk));
 }
@@ -410,14 +410,14 @@ start().catch(()=>{keep(null); login('Could not connect. Check your internet and
       const q = search.value.trim().toLowerCase();
       const head = el('tr'); for (const h of ['Name','Institution','Level','Paid','Submitted','']) head.append(el('th',h));
       const found = rows.filter(r=>[r.full_name,r.email,r.institution_name,r.matric_number].join(' ').toLowerCase().includes(q));
-      table.replaceChildren(head, ...found.slice(0,100).map(r=>{
+      table.replaceChildren(head, ...found.slice(0,1000).map(r=>{
         const tr = el('tr'), cell = el('td'), view = el('button','View','alt');
         for (const v of [r.full_name,r.institution_name,r.level,r.paid?'Yes':'No',r.reference?'Yes':'No']) tr.append(el('td',v));
         view.onclick = ()=>detail(panel,r); cell.append(view); tr.append(cell); return tr;
       }));
     };
     search.oninput = draw; draw();
-    main.replaceChildren(title,stats,charts,panel,search,el('p','Showing up to 100. Search to find others.'),scroll);
+    main.replaceChildren(title,stats,charts,panel,search,el('p','Showing up to 1000. Search to find others.'),scroll);
     pdfTools(title);
   }
 

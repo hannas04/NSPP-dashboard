@@ -230,7 +230,7 @@ async function readonly(main,me,title,table,cols,canDelete,offset=0){
   main.innerHTML = `<h1>${title}</h1><div class="scroll"><table><tr>${cols.map(c=>`<th>${esc(c.replace(/_/g,' '))}</th>`).join('')}${canDelete?'<th></th>':''}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(c.endsWith('at')?when(r[c]):r[c])}</td>`).join('')}${canDelete?`<td><button class="alt" data-del="${+r.id}">Delete</button></td>`:''}</tr>`).join('')||'<tr><td colspan="6">Nothing yet.</td></tr>'}</table></div><p>${offset?'<button id="prev">Newer</button>':''}${rows.length===1000?'<button id="next">Older</button>':''}</p>`;
   const go = o => readonly(main,me,title,table,cols,canDelete,o).catch(e=>alert(e.message));
   if ($('#prev')) $('#prev').onclick=()=>go(offset-1000);
-  if ($('#next')) $('#next').onclick=()=>go(offset+25);
+  if ($('#next')) $('#next').onclick=()=>go(offset+1000);
   main.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if (!confirm('Delete this permanently?')) return;
     try{await rest(`${table}?id=eq.${b.dataset.del}`,{method:'DELETE'}); go(offset)}catch(e){alert(e.message)}

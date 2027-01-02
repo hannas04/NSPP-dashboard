@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.supabase.co; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://grqjhhkhqkasapqdendc.supabase.co; connect-src https://grqjhhkhqkasapqdendc.supabase.co; base-uri 'none'; form-action 'none'">
 <title>NSPP Admin</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <style>
@@ -121,6 +121,7 @@ dt{font-size:12px;color:#6b716c}dd{overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
+if (self !== top) { document.documentElement.innerHTML = ''; throw new Error('Framing blocked'); }   // stops clickjacking
 const URL_ = "https://grqjhhkhqkasapqdendc.supabase.co";
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdycWpoaGtocWthc2FwcWRlbmRjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNDU2MDksImV4cCI6MjExMzkyMTYwOX0.HArXTi4s1sPc-Z0yD-rtpRcb7eaaU2YalL3o8KHIJMQ"; // anon key only, NEVER service_role
 
@@ -148,7 +149,7 @@ const T = {
     ['name','Name','text',{req:1}],['type','Type','pick',{list:['University','Polytechnic','Monotechnic','College of Education','Other']}],
     ['ownership','Ownership','pick',{list:['Federal','State','Private']}],['state','State','text'],['country','Country','text',{def:1}],['active','Active','bool',{on:1}]]},
   settings:{title:'Settings',table:'site_settings',pk:'key',cols:['key','value'],search:'key',order:'key',fields:[
-    ['key','Setting','pick',{list:['opens','prize','email','phone','social'],req:1}],['value','Value','text',{req:1}]]}
+    ['key','Setting','pick',{list:['submissions','fee_ngn','opens','prize','email','phone','social'],req:1}],['value','Value','text',{req:1}]]}
 };
 const NAV = [['overview','Overview'],['submissions','Submissions'],
 ['news','News'],['categories','Categories'],['archive','Archive'],['winners','Winners'],['board','Board'],['anthologies','Anthologies'],['institutions','Institutions'],['messages','Messages'],['settings','Settings'],['activity','Activity']];
@@ -160,16 +161,30 @@ let session = null;
 try{session = JSON.parse(sessionStorage.getItem('nsppAdmin'))}catch{}
 function keep(s){session=s;try{s?sessionStorage.setItem('nsppAdmin',JSON.stringify(s)):sessionStorage.removeItem('nsppAdmin')}catch{}}
 
+// One refresh at a time: parallel requests must not all reuse the same refresh token.
+let refreshing = null;
+function refresh(){
+  refreshing ||= fetch(URL_+'/auth/v1/token?grant_type=refresh_token',{method:'POST',signal:AbortSignal.timeout(15000),headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})})
+    .then(async r=>{
+      if (r.ok){keep(await r.json()); return true}
+      if ([400,401,403].includes(r.status)) return false;
+      throw new Error('The server is busy. Please try again.');
+    })
+    .finally(()=>refreshing=null);
+  return refreshing;
+}
+
 async function call(path,{method='GET',body,headers={},raw}={},retried){
   const r = await fetch(URL_+path,{method,signal:AbortSignal.timeout(20000),
     headers:{apikey:KEY,...(session&&{Authorization:'Bearer '+session.access_token}),...(!raw&&{'Content-Type':'application/json'}),...headers},
     body: raw ? body : body && JSON.stringify(body)});
   if (r.status===401 && session && !retried){
-    const n = await fetch(URL_+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
-    if (n.ok){keep(await n.json()); return call(path,{method,body,headers,raw},true)}
+    if (await refresh()) return call(path,{method,body,headers,raw},true);
     keep(null); login('Your session ended. Sign in again.'); throw new Error('Signed out');
   }
-  const text = await r.text(), data = text ? JSON.parse(text) : null;
+  const text = await r.text();
+  let data = null;
+  try{ data = text ? JSON.parse(text) : null; }catch{ throw new Error('The server sent an unreadable reply. Try again.'); }
   if (!r.ok){
     const known = {'23505':'That year, link name or entry already exists.','23503':'This record is linked to another one. Check the related year, or remove the linked records first.','23514':'A value is not allowed. Link names use lowercase letters, numbers and dashes.','23502':'Fill in all required fields.','42501':'You do not have permission.'};
     throw new Error(known[data?.code] || data?.error_description || data?.msg || 'The request failed. Try again.');
@@ -313,6 +328,12 @@ function edit(main,c,refs,row,pk){
       else if (type==='date') v=new Date(v).toISOString();
       body[k]=v;
     }
+    // these two settings control the money and the competition, so check them strictly
+    if (c.table==='site_settings'){
+      if (body.key==='submissions' && !['open','closed'].includes(body.value)){ save.disabled=false; return fail('For "submissions", type open or closed.'); }
+      if (body.key==='fee_ngn' && !/^[1-9]\d{0,6}$/.test(body.value||'')){ save.disabled=false; return fail('For "fee_ngn", type the amount in naira as digits only, for example 1000.'); }
+      if (['submissions','fee_ngn'].includes(body.key) && !confirm(`Set ${body.key} to "${body.value}"? This affects applicants immediately.`)){ save.disabled=false; return; }
+    }
     try{
       const out = await rest(row?where():c.table,{method:row?'PATCH':'POST',body,headers:{Prefer:'return=representation'}});
       if (!out?.length) throw new Error('Nothing was saved. Check your permission.');
@@ -372,6 +393,8 @@ start().catch(()=>{keep(null); login('Could not connect. Check your internet and
   }
 
   async function sign(path){
+    // The path is typed into the database by the applicant's browser, so accept only the expected shape.
+    if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|pdf)$/i.test(path)) throw new Error('Invalid file path on this record. Do not trust it.');
     const r = await call('/storage/v1/object/sign/student-ids/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:120}});
     return URL_+'/storage/v1'+r.signedURL;
   }
